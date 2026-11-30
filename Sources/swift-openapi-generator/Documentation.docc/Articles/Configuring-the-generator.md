@@ -184,7 +184,7 @@ Check out [SOAR-0014](https://swiftpackageindex.com/apple/swift-openapi-generato
 
 ### Attached macros
 
-Attached macros can be used to attach macros to generated declarations.
+Attached macros can be used to customize and extend generated declarations.
 
 ```yaml
 additionalImports:

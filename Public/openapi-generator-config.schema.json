@@ -232,38 +232,23 @@
           "properties": {
             "schemas": {
               "description": "Rules for Components.Schemas.",
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/attachedMacroComponentRule"
-              }
+              "$ref": "#/$defs/attachedMacroComponentRuleList"
             },
             "parameters": {
               "description": "Rules for Components.Parameters.",
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/attachedMacroComponentRule"
-              }
+              "$ref": "#/$defs/attachedMacroComponentRuleList"
             },
             "requestBodies": {
               "description": "Rules for Components.RequestBodies.",
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/attachedMacroComponentRule"
-              }
+              "$ref": "#/$defs/attachedMacroComponentRuleList"
             },
             "responses": {
               "description": "Rules for Components.Responses.",
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/attachedMacroComponentRule"
-              }
+              "$ref": "#/$defs/attachedMacroComponentRuleList"
             },
             "headers": {
               "description": "Rules for Components.Headers.",
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/attachedMacroComponentRule"
-              }
+              "$ref": "#/$defs/attachedMacroComponentRuleList"
             }
           }
         },
@@ -340,6 +325,12 @@
     }
   },
   "$defs": {
+    "attachedMacroComponentRuleList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/attachedMacroComponentRule"
+      }
+    },
     "attachedMacroList": {
       "type": "array",
       "items": {
@@ -389,8 +380,11 @@
       "additionalProperties": false,
       "properties": {
         "filter": {
-          "description": "Matched against the OpenAPI component key. A case-sensitive regular expression that can match anywhere in the name. A rule without a filter matches everything.",
-          "type": "string"
+          "description": "Matched against the OpenAPI component key only, without the preceding path components. For example, for #/components/schemas/Pet, it's matched against Pet, not #/components/schemas/Pet. A case-sensitive regular expression that can match anywhere in the name. A rule without a filter matches everything.",
+          "type": "string",
+          "examples": [
+            "^Pet$"
+          ]
         },
         "macros": {
           "description": "Macros attached to the matching components.",
