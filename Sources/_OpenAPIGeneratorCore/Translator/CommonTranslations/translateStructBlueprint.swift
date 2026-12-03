@@ -57,7 +57,10 @@ extension FileTranslator {
             members: members
         )
 
-        return .commentable(blueprint.comment, .struct(structDesc).deprecate(if: blueprint.isDeprecated))
+        return .commentable(
+            blueprint.comment,
+            .struct(structDesc).deprecate(if: blueprint.isDeprecated).attaching(blueprint.attachedMacros)
+        )
     }
 
     /// Returns a declaration of an initializer declared in a structure.

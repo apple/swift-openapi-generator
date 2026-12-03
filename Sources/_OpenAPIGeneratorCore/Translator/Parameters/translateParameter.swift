@@ -51,26 +51,33 @@ extension TypesFileTranslator {
     /// - Parameters:
     ///   - componentKey: The component key for the parameter.
     ///   - parameter: The typed parameter.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A list of declarations; empty list if the parameter is unsupported.
     /// - Throws: An error if there is an issue translating the parameter into types.
-    func translateParameterInTypes(componentKey: OpenAPI.ComponentKey, parameter: TypedParameter) throws
-        -> [Declaration]
-    {
+    func translateParameterInTypes(
+        componentKey: OpenAPI.ComponentKey,
+        parameter: TypedParameter,
+        attachedMacros: [AttachedMacro] = []
+    ) throws -> [Declaration] {
         let typeName = typeAssigner.typeName(for: componentKey, of: OpenAPI.Parameter.self)
-        return try translateParameterInTypes(typeName: typeName, parameter: parameter)
+        return try translateParameterInTypes(typeName: typeName, parameter: parameter, attachedMacros: attachedMacros)
     }
 
     /// Returns a list of declarations that define a Swift type for the parameter and type name.
     /// - Parameters:
     ///   - typeName: The type name to declare the parameter type under.
     ///   - parameter: The parameter to declare.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A list of declarations; empty list if the parameter is unsupported.
     /// - Throws: An error if there is an issue translating the parameter into types.
-    func translateParameterInTypes(typeName: TypeName, parameter: TypedParameter) throws -> [Declaration] {
+    func translateParameterInTypes(typeName: TypeName, parameter: TypedParameter, attachedMacros: [AttachedMacro] = [])
+        throws -> [Declaration]
+    {
         let decl = try translateSchema(
             typeName: typeName,
             schema: parameter.schema,
-            overrides: .init(isOptional: !parameter.required, userDescription: parameter.parameter.description)
+            overrides: .init(isOptional: !parameter.required, userDescription: parameter.parameter.description),
+            attachedMacros: attachedMacros
         )
         return decl
     }

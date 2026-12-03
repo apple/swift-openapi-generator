@@ -24,15 +24,19 @@ extension TypesFileTranslator {
     ///   document.
     ///   - schema: The schema to translate to a Swift type.
     ///   - isMultipartContent: A Boolean value indicating whether the schema defines multipart parts.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A list of declarations. Returns a single element in the list
     /// if only the type for the schema needs to be declared. Returns an empty
     /// list if the specified schema is unsupported. Returns multiple elements
     /// if the specified schema contains unnamed types that need to be declared
     /// inline.
     /// - Throws: An error if there is an issue during the matching process.
-    func translateSchema(componentKey: OpenAPI.ComponentKey, schema: JSONSchema, isMultipartContent: Bool) throws
-        -> [Declaration]
-    {
+    func translateSchema(
+        componentKey: OpenAPI.ComponentKey,
+        schema: JSONSchema,
+        isMultipartContent: Bool,
+        attachedMacros: [AttachedMacro] = []
+    ) throws -> [Declaration] {
         guard try validateSchemaIsSupported(schema, foundIn: "#/components/schemas/\(componentKey.rawValue)") else {
             return []
         }
@@ -41,7 +45,8 @@ extension TypesFileTranslator {
             typeName: typeName,
             schema: schema,
             overrides: .none,
-            isMultipartContent: isMultipartContent
+            isMultipartContent: isMultipartContent,
+            attachedMacros: attachedMacros
         )
     }
 
@@ -61,7 +66,11 @@ extension TypesFileTranslator {
             try translateSchema(
                 componentKey: key,
                 schema: value,
-                isMultipartContent: multipartSchemaNames.contains(key)
+                isMultipartContent: multipartSchemaNames.contains(key),
+                attachedMacros: AttachedMacros.macros(
+                    in: config.attachedMacros.components.schemas,
+                    matching: key.rawValue
+                )
             )
         }
         try emitDuplicateTypeNameDiagnostic(in: decls)

@@ -30,7 +30,14 @@ extension TypesFileTranslator {
             return (key, value)
         }
         let decls: [Declaration] = try typedHeaders.flatMap { key, value in
-            try translateResponseHeaderInTypes(componentKey: key, header: value)
+            try translateResponseHeaderInTypes(
+                componentKey: key,
+                header: value,
+                attachedMacros: AttachedMacros.macros(
+                    in: config.attachedMacros.components.headers,
+                    matching: key.rawValue
+                )
+            )
         }
 
         let componentsParametersEnum = Declaration.commentable(

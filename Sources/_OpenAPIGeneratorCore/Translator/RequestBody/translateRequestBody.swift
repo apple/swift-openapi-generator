@@ -99,22 +99,29 @@ extension TypesFileTranslator {
     }
 
     /// Returns a declaration that defines a Swift type for the request body.
-    /// - Parameter requestBody: The request body to declare.
+    /// - Parameters:
+    ///   - requestBody: The request body to declare.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A list of declarations; empty list if the request body is
     /// unsupported.
     /// - Throws: An error if there is an issue translating the request body.
-    func translateRequestBodyInTypes(requestBody: TypedRequestBody) throws -> Declaration {
+    func translateRequestBodyInTypes(requestBody: TypedRequestBody, attachedMacros: [AttachedMacro] = []) throws
+        -> Declaration
+    {
         let type = requestBody.typeUsage.typeName
         let members = try requestBodyContentCases(for: requestBody)
-        return translateRequestBodyInTypes(typeName: type, members: members)
+        return translateRequestBodyInTypes(typeName: type, members: members, attachedMacros: attachedMacros)
     }
 
     /// Returns a declaration that defines a Swift type for the request body.
     /// - Parameters:
     ///   - typeName: The request body enum type name.
     ///   - members: The request body enum members to include.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A declaration of the enum.
-    func translateRequestBodyInTypes(typeName: TypeName, members: [Declaration]) -> Declaration {
+    func translateRequestBodyInTypes(typeName: TypeName, members: [Declaration], attachedMacros: [AttachedMacro] = [])
+        -> Declaration
+    {
         let bodyEnumDecl: Declaration = .enum(
             isFrozen: true,
             accessModifier: config.access,
@@ -123,7 +130,7 @@ extension TypesFileTranslator {
             members: members
         )
         let comment: Comment? = typeName.docCommentWithUserDescription(nil)
-        return .commentable(comment, bodyEnumDecl)
+        return .commentable(comment, bodyEnumDecl.attaching(attachedMacros))
     }
 }
 

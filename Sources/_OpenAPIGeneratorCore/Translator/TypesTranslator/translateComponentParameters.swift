@@ -30,7 +30,14 @@ extension TypesFileTranslator {
             return (key, value)
         }
         let decls: [Declaration] = try typedParameters.flatMap { key, value in
-            try translateParameterInTypes(componentKey: key, parameter: value)
+            try translateParameterInTypes(
+                componentKey: key,
+                parameter: value,
+                attachedMacros: AttachedMacros.macros(
+                    in: config.attachedMacros.components.parameters,
+                    matching: key.rawValue
+                )
+            )
         }
 
         let componentsParametersEnum = Declaration.commentable(

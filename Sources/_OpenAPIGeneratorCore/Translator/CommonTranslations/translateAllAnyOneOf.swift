@@ -35,11 +35,16 @@ extension TypesFileTranslator {
     ///   - openAPIDescription: A user-specified description from the OpenAPI document.
     ///   - type: The type of schema (allOf or anyOf).
     ///   - schemas: The child schemas of the allOf/anyOf.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Throws: An error if there is an issue during translation.
     /// - Returns: A declaration representing the translated allOf/anyOf structure.
-    func translateAllOrAnyOf(typeName: TypeName, openAPIDescription: String?, type: AllOrAnyOf, schemas: [JSONSchema])
-        throws -> Declaration
-    {
+    func translateAllOrAnyOf(
+        typeName: TypeName,
+        openAPIDescription: String?,
+        type: AllOrAnyOf,
+        schemas: [JSONSchema],
+        attachedMacros: [AttachedMacro] = []
+    ) throws -> Declaration {
         let properties: [(property: PropertyBlueprint, isKeyValuePair: Bool)] = try schemas.enumerated()
             .map { index, schema in
                 let key = "value\(index+1)"
@@ -104,7 +109,8 @@ extension TypesFileTranslator {
                 conformances: Constants.ObjectStruct.conformances,
                 shouldGenerateCodingKeys: false,
                 codableStrategy: codableStrategy,
-                properties: propertyValues
+                properties: propertyValues,
+                attachedMacros: attachedMacros
             )
         )
         return structDecl
@@ -121,13 +127,15 @@ extension TypesFileTranslator {
     ///   document.
     ///   - discriminator: A discriminator specified in the OpenAPI document.
     ///   - schemas: The child schemas of the oneOf.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Throws: An error if there is an issue during translation.
     /// - Returns: A declaration representing the translated oneOf structure.
     func translateOneOf(
         typeName: TypeName,
         openAPIDescription: String?,
         discriminator: OpenAPI.Discriminator?,
-        schemas: [JSONSchema]
+        schemas: [JSONSchema],
+        attachedMacros: [AttachedMacro] = []
     ) throws -> Declaration {
         let cases: [(String, [String]?, Bool, Comment?, TypeUsage, [Declaration])]
         if let discriminator {
@@ -242,6 +250,6 @@ extension TypesFileTranslator {
             conformances: Constants.ObjectStruct.conformances,
             members: caseDecls + codingKeysDecls + [decoder, encoder]
         )
-        return .commentable(comment, enumDecl)
+        return .commentable(comment, enumDecl.attaching(attachedMacros))
     }
 }

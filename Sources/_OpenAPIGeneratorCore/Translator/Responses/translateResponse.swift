@@ -19,10 +19,13 @@ extension TypesFileTranslator {
     /// - Parameters:
     ///   - typeName: The type name for the response structure.
     ///   - response: The typed response information containing the response headers and body content.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A structure declaration representing the response type.
     /// - Throws: An error if there's an issue while generating the response type declaration,
     ///           extracting response headers, or processing the body content.
-    func translateResponseInTypes(typeName: TypeName, response: TypedResponse) throws -> Declaration {
+    func translateResponseInTypes(typeName: TypeName, response: TypedResponse, attachedMacros: [AttachedMacro] = [])
+        throws -> Declaration
+    {
         let response = response.response
 
         let headersTypeName = typeName.appending(
@@ -104,7 +107,8 @@ extension TypesFileTranslator {
                 access: config.access,
                 typeName: typeName,
                 conformances: Constants.Operation.Output.Payload.conformances,
-                properties: [headersProperty, bodyProperty].compactMap { $0 }
+                properties: [headersProperty, bodyProperty].compactMap { $0 },
+                attachedMacros: attachedMacros
             )
         )
 

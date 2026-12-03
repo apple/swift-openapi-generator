@@ -27,6 +27,7 @@ extension FileTranslator {
     ///   - unknownCaseDescription: The contents of the documentation comment
     ///     for the unknown case.
     ///   - customSwitchedExpression: A closure
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Throws: An error if there's an issue generating the declaration.
     /// - Returns: The generated declaration.
     func translateRawRepresentableEnum(
@@ -36,7 +37,8 @@ extension FileTranslator {
         cases: [(caseName: String, rawExpr: LiteralDescription)],
         unknownCaseName: String?,
         unknownCaseDescription: String?,
-        customSwitchedExpression: (Expression) -> Expression = { $0 }
+        customSwitchedExpression: (Expression) -> Expression = { $0 },
+        attachedMacros: [AttachedMacro] = []
     ) throws -> Declaration {
 
         let generateUnknownCases = unknownCaseName != nil
@@ -147,6 +149,6 @@ extension FileTranslator {
             members: knownCases + otherMembers
         )
         let comment: Comment? = typeName.docCommentWithUserDescription(userDescription)
-        return .commentable(comment, .enum(enumDescription))
+        return .commentable(comment, .enum(enumDescription).attaching(attachedMacros))
     }
 }
