@@ -131,8 +131,8 @@ struct ServerFileTranslator: FileTranslator {
                 keywords: [.throws],
                 body: registerHandlersDeclBody
             )
+            .attaching(config.attachedMacros.server)
         )
-        .attaching(config.attachedMacros.server)
         return (registerHandlersDecl, serverMethodDecls)
     }
 }

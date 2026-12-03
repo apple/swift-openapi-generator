@@ -658,7 +658,10 @@ final class Test_TextBasedRenderer: XCTestCase {
             .commentable(
                 .doc("A type."),
                 .attributed(
-                    [.init(name: "Foo"), .init(name: "Baz", arguments: [#"name: "Bar""#, ".live"])],
+                    [
+                        .init(name: "Foo"),
+                        .init(name: "Baz", arguments: [.init(label: "name", value: #""Bar""#), .init(value: ".live")]),
+                    ],
                     .deprecated(.init(), .enum(.init(name: "Bar")))
                 )
             ),

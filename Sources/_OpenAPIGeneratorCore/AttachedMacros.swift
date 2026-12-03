@@ -52,6 +52,16 @@ public struct AttachedMacros: Sendable, Equatable {
         self.server = server
     }
 
+    /// The declarations a rule applies to.
+    public enum Filter: Sendable, Equatable {
+
+        /// Matches every declaration.
+        case all
+
+        /// Matches the declarations whose OpenAPI name contains a match for the case-sensitive regular expression.
+        case regex(String)
+    }
+
     /// Rules for declarations generated from the components section.
     public struct Components: Sendable, Equatable {
 
@@ -92,31 +102,30 @@ public struct AttachedMacros: Sendable, Equatable {
         }
     }
 
-    /// A rule that attaches macros to the components whose OpenAPI name matches a regular expression.
+    /// A rule that attaches macros to the components that match a filter.
     public struct ComponentRule: Sendable, Equatable {
 
-        /// A regular expression matched against the OpenAPI name of the component, or `nil` to match all components.
-        public var filter: String?
+        /// The components the rule applies to, matched against the OpenAPI name of the component.
+        public var filter: Filter
 
         /// Macros attached to the matched components.
         public var macros: [AttachedMacro]
 
         /// Creates a new instance.
         /// - Parameters:
-        ///   - filter: A regular expression matched against the OpenAPI name of the component,
-        ///     or `nil` to match all components.
+        ///   - filter: The components the rule applies to, matched against the OpenAPI name of the component.
         ///   - macros: Macros attached to the matched components.
-        public init(filter: String? = nil, macros: [AttachedMacro]) {
+        public init(filter: Filter = .all, macros: [AttachedMacro] = []) {
             self.filter = filter
             self.macros = macros
         }
     }
 
-    /// A rule that attaches macros to the declarations of operations whose identifier matches a regular expression.
+    /// A rule that attaches macros to the declarations of the operations that match a filter.
     public struct OperationRule: Sendable, Equatable {
 
-        /// A regular expression matched against the operation identifier, or `nil` to match all operations.
-        public var filter: String?
+        /// The operations the rule applies to, matched against the operation identifier.
+        public var filter: Filter
 
         /// Macros attached to the `Operations.<Op>` namespace.
         public var operation: [AttachedMacro]
@@ -132,14 +141,13 @@ public struct AttachedMacros: Sendable, Equatable {
 
         /// Creates a new instance.
         /// - Parameters:
-        ///   - filter: A regular expression matched against the operation identifier,
-        ///     or `nil` to match all operations.
+        ///   - filter: The operations the rule applies to, matched against the operation identifier.
         ///   - operation: Macros attached to the `Operations.<Op>` namespace.
         ///   - input: Macros attached to `Operations.<Op>.Input`.
         ///   - output: Macros attached to `Operations.<Op>.Output`.
         ///   - clientMethod: Macros attached to the `Client` method of the operation.
         public init(
-            filter: String? = nil,
+            filter: Filter = .all,
             operation: [AttachedMacro] = [],
             input: [AttachedMacro] = [],
             output: [AttachedMacro] = [],
@@ -212,15 +220,19 @@ extension AttachedMacros {
         operations.filter { Self.matches($0.filter, operationID) }.flatMap { $0[keyPath: target] }
     }
 
-    /// Returns whether the regular expression matches anywhere in the provided name.
+    /// Returns whether the filter matches the provided name.
     /// - Parameters:
-    ///   - pattern: The regular expression, or `nil` to match any name.
+    ///   - filter: The filter.
     ///   - name: The name to match.
-    /// - Returns: `true` if the pattern is `nil` or matches; `false` otherwise, including when the pattern is invalid.
-    static func matches(_ pattern: String?, _ name: String) -> Bool {
-        guard let pattern else { return true }
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
-        return regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+    /// - Returns: `true` if the filter matches all names, or its regular expression matches anywhere in the name;
+    ///   `false` otherwise, including when the regular expression is invalid.
+    static func matches(_ filter: Filter, _ name: String) -> Bool {
+        switch filter {
+        case .all: return true
+        case .regex(let pattern):
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+            return regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+        }
     }
 }
 
@@ -235,9 +247,8 @@ extension AttachedMacros: Codable {
 
     /// Creates a new instance by decoding from the given decoder.
     /// - Parameter decoder: The decoder to read data from.
-    /// - Throws: An error if the data is invalid or contains unknown keys.
+    /// - Throws: An error if the data is invalid.
     public init(from decoder: any Decoder) throws {
-        try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             components: try container.decodeIfPresent(Components.self, forKey: .components) ?? .init(),
@@ -260,9 +271,8 @@ extension AttachedMacros.Components: Codable {
 
     /// Creates a new instance by decoding from the given decoder.
     /// - Parameter decoder: The decoder to read data from.
-    /// - Throws: An error if the data is invalid or contains unknown keys.
+    /// - Throws: An error if the data is invalid.
     public init(from decoder: any Decoder) throws {
-        try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         typealias Rules = [AttachedMacros.ComponentRule]
         self.init(
@@ -283,14 +293,24 @@ extension AttachedMacros.ComponentRule: Codable {
 
     /// Creates a new instance by decoding from the given decoder.
     /// - Parameter decoder: The decoder to read data from.
-    /// - Throws: An error if the data is invalid or contains unknown keys.
+    /// - Throws: An error if the data is invalid.
     public init(from decoder: any Decoder) throws {
-        try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            filter: try container.decodeRegularExpressionIfPresent(forKey: .filter),
-            macros: try container.decode([AttachedMacro].self, forKey: .macros)
+            filter: try container.decodeIfPresent(AttachedMacros.Filter.self, forKey: .filter) ?? .all,
+            macros: try container.decodeIfPresent([AttachedMacro].self, forKey: .macros) ?? []
         )
+    }
+
+    /// Encodes this value into the given encoder.
+    ///
+    /// The filter is omitted when it matches all components.
+    /// - Parameter encoder: The encoder to write data to.
+    /// - Throws: An error if encoding fails.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if filter != .all { try container.encode(filter, forKey: .filter) }
+        try container.encode(macros, forKey: .macros)
     }
 }
 
@@ -305,17 +325,30 @@ extension AttachedMacros.OperationRule: Codable {
 
     /// Creates a new instance by decoding from the given decoder.
     /// - Parameter decoder: The decoder to read data from.
-    /// - Throws: An error if the data is invalid or contains unknown keys.
+    /// - Throws: An error if the data is invalid.
     public init(from decoder: any Decoder) throws {
-        try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            filter: try container.decodeRegularExpressionIfPresent(forKey: .filter),
+            filter: try container.decodeIfPresent(AttachedMacros.Filter.self, forKey: .filter) ?? .all,
             operation: try container.decodeIfPresent([AttachedMacro].self, forKey: .operation) ?? [],
             input: try container.decodeIfPresent([AttachedMacro].self, forKey: .input) ?? [],
             output: try container.decodeIfPresent([AttachedMacro].self, forKey: .output) ?? [],
             clientMethod: try container.decodeIfPresent([AttachedMacro].self, forKey: .clientMethod) ?? []
         )
+    }
+
+    /// Encodes this value into the given encoder.
+    ///
+    /// The filter is omitted when it matches all operations.
+    /// - Parameter encoder: The encoder to write data to.
+    /// - Throws: An error if encoding fails.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if filter != .all { try container.encode(filter, forKey: .filter) }
+        try container.encode(operation, forKey: .operation)
+        try container.encode(input, forKey: .input)
+        try container.encode(output, forKey: .output)
+        try container.encode(clientMethod, forKey: .clientMethod)
     }
 }
 
@@ -327,9 +360,8 @@ extension AttachedMacro: Codable {
 
     /// Creates a new instance by decoding from the given decoder.
     /// - Parameter decoder: The decoder to read data from.
-    /// - Throws: An error if the data is invalid or contains unknown keys.
+    /// - Throws: An error if the data is invalid.
     public init(from decoder: any Decoder) throws {
-        try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             name: try Self.validatedName(
@@ -377,9 +409,8 @@ extension AttachedMacro.Argument: Codable {
 
     /// Creates a new instance by decoding from the given decoder.
     /// - Parameter decoder: The decoder to read data from.
-    /// - Throws: An error if the data is invalid or contains unknown keys.
+    /// - Throws: An error if the data is invalid.
     public init(from decoder: any Decoder) throws {
-        try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             label: try container.decodeIfPresent(String.self, forKey: .label),
@@ -388,49 +419,35 @@ extension AttachedMacro.Argument: Codable {
     }
 }
 
-/// A coding key that accepts any string.
-private struct AnyCodingKey: CodingKey {
-    var stringValue: String
-    var intValue: Int? { nil }
-    init(stringValue: String) { self.stringValue = stringValue }
-    init?(intValue: Int) { nil }
-}
+extension AttachedMacros.Filter: Codable {
 
-extension Decoder {
-
-    /// Throws an error if the keyed container contains a key not in the provided coding keys.
-    /// - Parameter keys: The allowed coding keys.
-    /// - Throws: An error describing the first unknown key.
-    fileprivate func rejectUnknownKeys<Keys: CodingKey & CaseIterable>(_ keys: Keys.Type) throws {
-        let allowed = Set(Keys.allCases.map(\.stringValue))
-        let container = try container(keyedBy: AnyCodingKey.self)
-        for key in container.allKeys where !allowed.contains(key.stringValue) {
-            throw DecodingError.dataCorrupted(
-                .init(
-                    codingPath: codingPath + [key],
-                    debugDescription:
-                        "Unknown key '\(key.stringValue)'. Allowed keys: \(allowed.sorted().joined(separator: ", "))."
-                )
-            )
-        }
-    }
-}
-
-extension KeyedDecodingContainer {
-
-    /// Decodes a string, if present, and checks that it's a valid regular expression.
-    /// - Parameter key: The key to decode.
-    /// - Returns: The regular expression pattern, or `nil` if the key is missing.
+    /// Creates a new instance by decoding from the given decoder.
+    ///
+    /// A filter is written as a regular expression. Omit the filter to match all declarations.
+    /// - Parameter decoder: The decoder to read data from.
     /// - Throws: An error if the value isn't a valid regular expression.
-    fileprivate func decodeRegularExpressionIfPresent(forKey key: Key) throws -> String? {
-        guard let pattern = try decodeIfPresent(String.self, forKey: key) else { return nil }
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let pattern = try container.decode(String.self)
         do { _ = try NSRegularExpression(pattern: pattern) } catch {
             throw DecodingError.dataCorruptedError(
-                forKey: key,
-                in: self,
+                in: container,
                 debugDescription: "Invalid regular expression '\(pattern)': \(error)"
             )
         }
-        return pattern
+        self = .regex(pattern)
+    }
+
+    /// Encodes this value into the given encoder.
+    ///
+    /// The `all` filter is encoded as `".*"`. Rules omit it, so that it's only encoded on its own.
+    /// - Parameter encoder: The encoder to write data to.
+    /// - Throws: An error if encoding fails.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .all: try container.encode(".*")
+        case .regex(let pattern): try container.encode(pattern)
+        }
     }
 }

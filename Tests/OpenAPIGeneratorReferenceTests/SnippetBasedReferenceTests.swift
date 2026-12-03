@@ -2216,10 +2216,8 @@ final class SnippetBasedReferenceTests: XCTestCase {
                 components: .init(schemas: [
                     .init(macros: [.init(name: "AllSchemas")]),
                     .init(
-                        filter: "^Pet$",
-                        macros: [
-                            .init(name: "PetMacro", arguments: [.init(label: "name", value: #""Pet""#)]),
-                        ]
+                        filter: .regex("^Pet$"),
+                        macros: [.init(name: "PetMacro", arguments: [.init(label: "name", value: #""Pet""#)])]
                     ),
                 ])
             ),
@@ -2262,9 +2260,9 @@ final class SnippetBasedReferenceTests: XCTestCase {
         try assertSchemasTranslation(
             attachedMacros: .init(
                 components: .init(schemas: [
-                    .init(filter: "^pet-store$", macros: [.init(name: "OpenAPIName")]),
-                    .init(filter: "^pet_hyphen_store$", macros: [.init(name: "SwiftName")]),
-                    .init(filter: "^PET", macros: [.init(name: "CaseSensitive")]),
+                    .init(filter: .regex("^pet-store$"), macros: [.init(name: "OpenAPIName")]),
+                    .init(filter: .regex("^pet_hyphen_store$"), macros: [.init(name: "SwiftName")]),
+                    .init(filter: .regex("^PET"), macros: [.init(name: "CaseSensitive")]),
                 ])
             ),
             """
@@ -2282,7 +2280,9 @@ final class SnippetBasedReferenceTests: XCTestCase {
     }
     func testAttachedMacrosSchemasInlineTypes() throws {
         try assertSchemasTranslation(
-            attachedMacros: .init(components: .init(schemas: [.init(filter: ".*", macros: [.init(name: "Macro")])])),
+            attachedMacros: .init(
+                components: .init(schemas: [.init(filter: .regex(".*"), macros: [.init(name: "Macro")])])
+            ),
             """
             schemas:
               Pet:
@@ -2314,7 +2314,9 @@ final class SnippetBasedReferenceTests: XCTestCase {
     }
     func testAttachedMacrosSchemasRecursive() throws {
         try assertSchemasTranslation(
-            attachedMacros: .init(components: .init(schemas: [.init(filter: "^Node$", macros: [.init(name: "Macro")])])),
+            attachedMacros: .init(
+                components: .init(schemas: [.init(filter: .regex("^Node$"), macros: [.init(name: "Macro")])])
+            ),
             """
             schemas:
               Node:
@@ -2363,7 +2365,9 @@ final class SnippetBasedReferenceTests: XCTestCase {
     func testAttachedMacrosSchemasTypeOverride() throws {
         try assertSchemasTranslation(
             typeOverrides: TypeOverrides(schemas: ["UUID": "Foundation.UUID"]),
-            attachedMacros: .init(components: .init(schemas: [.init(filter: "^UUID$", macros: [.init(name: "Macro")])])),
+            attachedMacros: .init(
+                components: .init(schemas: [.init(filter: .regex("^UUID$"), macros: [.init(name: "Macro")])])
+            ),
             """
             schemas:
               UUID:
@@ -2381,7 +2385,7 @@ final class SnippetBasedReferenceTests: XCTestCase {
     func testAttachedMacrosParameters() throws {
         try assertParametersTranslation(
             attachedMacros: .init(
-                components: .init(parameters: [.init(filter: "^kind$", macros: [.init(name: "Macro")])])
+                components: .init(parameters: [.init(filter: .regex("^kind$"), macros: [.init(name: "Macro")])])
             ),
             """
             parameters:
@@ -2412,7 +2416,7 @@ final class SnippetBasedReferenceTests: XCTestCase {
     func testAttachedMacrosRequestBodies() throws {
         try assertRequestBodiesTranslation(
             attachedMacros: .init(
-                components: .init(requestBodies: [.init(filter: "^MyBody$", macros: [.init(name: "Macro")])])
+                components: .init(requestBodies: [.init(filter: .regex("^MyBody$"), macros: [.init(name: "Macro")])])
             ),
             """
             requestBodies:
@@ -2436,7 +2440,7 @@ final class SnippetBasedReferenceTests: XCTestCase {
     func testAttachedMacrosResponses() throws {
         try assertResponsesTranslation(
             attachedMacros: .init(
-                components: .init(responses: [.init(filter: "^BadRequest$", macros: [.init(name: "Macro")])])
+                components: .init(responses: [.init(filter: .regex("^BadRequest$"), macros: [.init(name: "Macro")])])
             ),
             """
             responses:
@@ -2455,7 +2459,9 @@ final class SnippetBasedReferenceTests: XCTestCase {
     }
     func testAttachedMacrosHeaders() throws {
         try assertHeadersTranslation(
-            attachedMacros: .init(components: .init(headers: [.init(filter: "^Trace", macros: [.init(name: "Macro")])])),
+            attachedMacros: .init(
+                components: .init(headers: [.init(filter: .regex("^Trace"), macros: [.init(name: "Macro")])])
+            ),
             """
             headers:
               TraceID:
@@ -2611,7 +2617,9 @@ final class SnippetBasedReferenceTests: XCTestCase {
     func testAttachedMacrosMatchSynthesizedOperationIDBeforeExistingAttributes() throws {
         let (types, client, _) = try makeTranslators(attachedMacros: Self.operationAttachedMacros)
         let operations = try makeOperationDescriptions(types)
-        let method = try client.translateClientMethod(XCTUnwrap(operations.first { $0.operationID == "get/pets/{petId}" }))
+        let method = try client.translateClientMethod(
+            XCTUnwrap(operations.first { $0.operationID == "get/pets/{petId}" })
+        )
         guard case .commentable(_, .attributed(let attributes, .deprecated)) = method else {
             return XCTFail("Expected the macros between the comment and the deprecation attribute.")
         }
@@ -7080,13 +7088,12 @@ extension SnippetBasedReferenceTests {
     static let operationAttachedMacros = AttachedMacros(
         operations: [
             .init(
-                filter: "^createPet$",
+                filter: .regex("^createPet$"),
                 operation: [.init(name: "Operation")],
                 input: [.init(name: "Input")],
                 output: [.init(name: "Output")],
                 clientMethod: [.init(name: "ClientMethod")]
-            ),
-            .init(filter: #"^get/pets/\{petId\}$"#, clientMethod: [.init(name: "Deprecated")]),
+            ), .init(filter: .regex(#"^get/pets/\{petId\}$"#), clientMethod: [.init(name: "Deprecated")]),
         ],
         apiProtocol: [.init(name: "Mockable")],
         client: [.init(name: "ClientMacro")],

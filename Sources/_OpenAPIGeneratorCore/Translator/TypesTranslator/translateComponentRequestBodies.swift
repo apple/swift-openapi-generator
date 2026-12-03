@@ -27,10 +27,13 @@ extension TypesFileTranslator {
             return (key, value)
         }
         let decls: [Declaration] = try typedItems.map { key, value in
-            try translateRequestBodyInTypes(requestBody: value)
-                .attaching(
-                    AttachedMacros.macros(in: config.attachedMacros.components.requestBodies, matching: key.rawValue)
+            try translateRequestBodyInTypes(
+                requestBody: value,
+                attachedMacros: AttachedMacros.macros(
+                    in: config.attachedMacros.components.requestBodies,
+                    matching: key.rawValue
                 )
+            )
         }
 
         let componentsEnum = Declaration.commentable(

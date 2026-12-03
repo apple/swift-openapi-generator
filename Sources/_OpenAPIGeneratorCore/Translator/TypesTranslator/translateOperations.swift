@@ -16,10 +16,14 @@ import OpenAPIKit
 extension TypesFileTranslator {
 
     /// Returns a declaration of the Input type for the specified operation.
-    /// - Parameter description: The OpenAPI operation.
+    /// - Parameters:
+    ///   - description: The OpenAPI operation.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A structure declaration that represents the Input type.
     /// - Throws: An error if there's an issue during translation of the input type.
-    func translateOperationInput(_ description: OperationDescription) throws -> Declaration {
+    func translateOperationInput(_ description: OperationDescription, attachedMacros: [AttachedMacro] = []) throws
+        -> Declaration
+    {
 
         let inputTypeName = description.inputTypeName
 
@@ -119,17 +123,22 @@ extension TypesFileTranslator {
                         withPropertiesFrom: description.allCookieParameters
                     ), bodyProperty,
                 ]
-                .compactMap { $0 }
+                .compactMap { $0 },
+                attachedMacros: attachedMacros
             )
         )
         return inputStructDecl
     }
 
     /// Returns a declaration of the Output type for the specified operation.
-    /// - Parameter description: The OpenAPI operation.
+    /// - Parameters:
+    ///   - description: The OpenAPI operation.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: An enum declaration that represents the Output type.
     /// - Throws: An error if there's an issue during translation of the output type.
-    func translateOperationOutput(_ description: OperationDescription) throws -> Declaration {
+    func translateOperationOutput(_ description: OperationDescription, attachedMacros: [AttachedMacro] = []) throws
+        -> Declaration
+    {
 
         let outputTypeName = description.outputTypeName
 
@@ -177,7 +186,7 @@ extension TypesFileTranslator {
             conformances: Constants.Operation.Output.conformances,
             members: allMembers
         )
-        return enumDecl
+        return enumDecl.attaching(attachedMacros)
     }
 
     /// Returns a declaration of the AcceptableContentType type for the specified
@@ -231,10 +240,14 @@ extension TypesFileTranslator {
         )
 
         let attachedMacros = config.attachedMacros
-        let inputDecl: Declaration = try translateOperationInput(operation)
-            .attaching(attachedMacros.macros(for: \.input, operationID: operation.operationID))
-        let outputDecl: Declaration = try translateOperationOutput(operation)
-            .attaching(attachedMacros.macros(for: \.output, operationID: operation.operationID))
+        let inputDecl: Declaration = try translateOperationInput(
+            operation,
+            attachedMacros: attachedMacros.macros(for: \.input, operationID: operation.operationID)
+        )
+        let outputDecl: Declaration = try translateOperationOutput(
+            operation,
+            attachedMacros: attachedMacros.macros(for: \.output, operationID: operation.operationID)
+        )
         let acceptDecl: Declaration? = try translateOperationAcceptableContentType(operation)
 
         let operationNamespace = operation.operationNamespace
@@ -245,10 +258,9 @@ extension TypesFileTranslator {
                 name: operationNamespace.shortSwiftName,
                 members: [idPropertyDecl, inputDecl, outputDecl] + (acceptDecl.flatMap { [$0] } ?? [])
             )
+            .attaching(attachedMacros.macros(for: \.operation, operationID: operation.operationID))
         )
-        return operationEnumDecl.attaching(
-            attachedMacros.macros(for: \.operation, operationID: operation.operationID)
-        )
+        return operationEnumDecl
     }
 
     /// Returns a declaration of a code block that contains the namespace

@@ -850,7 +850,11 @@ struct TextBasedRenderer: RendererProtocol {
         if attribute.arguments.isEmpty {
             writer.writeLine("@\(attribute.name)")
         } else {
-            writer.writeLine("@\(attribute.name)(\(attribute.arguments.joined(separator: ", ")))")
+            let arguments = attribute.arguments.map { argument in
+                guard let label = argument.label else { return argument.value }
+                return "\(label): \(argument.value)"
+            }
+            writer.writeLine("@\(attribute.name)(\(arguments.joined(separator: ", ")))")
         }
     }
 

@@ -26,11 +26,15 @@ extension TypesFileTranslator {
     ///   document.
     ///   - arrayContext: The context for the array, including information such
     ///   as the element schema.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Throws: An error if there is an issue during translation.
     /// - Returns: A list of declarations representing the translated array.
-    func translateArray(typeName: TypeName, openAPIDescription: String?, arrayContext: JSONSchema.ArrayContext) throws
-        -> [Declaration]
-    {
+    func translateArray(
+        typeName: TypeName,
+        openAPIDescription: String?,
+        arrayContext: JSONSchema.ArrayContext,
+        attachedMacros: [AttachedMacro] = []
+    ) throws -> [Declaration] {
 
         var inline: [Declaration] = []
 
@@ -60,6 +64,7 @@ extension TypesFileTranslator {
                 name: typeName.shortSwiftName,
                 existingType: .init(elementType.typeName.asUsage.asArray)
             )
+            .attaching(attachedMacros)
         )
         return inline + [arrayDecl]
     }

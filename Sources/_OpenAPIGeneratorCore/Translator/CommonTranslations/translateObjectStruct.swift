@@ -24,13 +24,15 @@ extension TypesFileTranslator {
     ///   - objectContext: The context for the object, including information
     ///     such as the names and schemas of the object's properties.
     ///   - isDeprecated: A flag indicating whether the object is deprecated.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Throws: An error if there is an issue during translation.
     /// - Returns: A declaration representing the translated object schema.
     func translateObjectStruct(
         typeName: TypeName,
         openAPIDescription: String?,
         objectContext: JSONSchema.ObjectContext,
-        isDeprecated: Bool
+        isDeprecated: Bool,
+        attachedMacros: [AttachedMacro] = []
     ) throws -> Declaration {
         let documentedProperties: [PropertyBlueprint] = try objectContext.properties
             .filter { key, value in
@@ -120,7 +122,8 @@ extension TypesFileTranslator {
                 conformances: Constants.ObjectStruct.conformances,
                 shouldGenerateCodingKeys: true,
                 codableStrategy: codableStrategy,
-                properties: documentedProperties + extraProperties
+                properties: documentedProperties + extraProperties,
+                attachedMacros: attachedMacros
             )
         )
     }

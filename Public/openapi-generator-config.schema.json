@@ -374,9 +374,6 @@
     },
     "attachedMacroComponentRule": {
       "type": "object",
-      "required": [
-        "macros"
-      ],
       "additionalProperties": false,
       "properties": {
         "filter": {

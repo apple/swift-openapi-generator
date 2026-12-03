@@ -88,16 +88,19 @@ extension TypesFileTranslator {
     ///   - componentKey: The component key used for the reusable response
     ///   header in the OpenAPI document.
     ///   - header: The response header to declare.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A list of declarations. If more than one declaration is
     /// returned, the last one is the header type declaration, while any
     /// previous ones represent unnamed types in the OpenAPI document that
     /// need to be defined inline.
     /// - Throws: An error if there's an issue while translating the response header or its inline types.
-    func translateResponseHeaderInTypes(componentKey: OpenAPI.ComponentKey, header: TypedResponseHeader) throws
-        -> [Declaration]
-    {
+    func translateResponseHeaderInTypes(
+        componentKey: OpenAPI.ComponentKey,
+        header: TypedResponseHeader,
+        attachedMacros: [AttachedMacro] = []
+    ) throws -> [Declaration] {
         let typeName = typeAssigner.typeName(for: componentKey, of: OpenAPI.Header.self)
-        return try translateResponseHeaderInTypes(typeName: typeName, header: header)
+        return try translateResponseHeaderInTypes(typeName: typeName, header: header, attachedMacros: attachedMacros)
     }
 
     /// Returns a list of declarations for the specified reusable response
@@ -105,16 +108,22 @@ extension TypesFileTranslator {
     /// - Parameters:
     ///   - typeName: The computed Swift type name for the header.
     ///   - header: The response header to declare.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: A list of declarations. If more than one declaration is
     /// returned, the last one is the header type declaration, while any
     /// previous ones represent unnamed types in the OpenAPI document that
     /// need to be defined inline.
     /// - Throws: An error if there's an issue while translating the response header or its inline types.
-    func translateResponseHeaderInTypes(typeName: TypeName, header: TypedResponseHeader) throws -> [Declaration] {
+    func translateResponseHeaderInTypes(
+        typeName: TypeName,
+        header: TypedResponseHeader,
+        attachedMacros: [AttachedMacro] = []
+    ) throws -> [Declaration] {
         let decl = try translateSchema(
             typeName: typeName,
             schema: header.schema,
-            overrides: .init(isOptional: header.isOptional, userDescription: header.header.description)
+            overrides: .init(isOptional: header.isOptional, userDescription: header.header.description),
+            attachedMacros: attachedMacros
         )
         return decl
     }

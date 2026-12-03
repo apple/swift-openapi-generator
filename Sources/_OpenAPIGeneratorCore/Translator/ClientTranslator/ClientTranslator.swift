@@ -114,8 +114,8 @@ struct ClientFileTranslator: FileTranslator {
                         + clientMethodDecls
                 )
             )
+            .attaching(config.attachedMacros.client)
         )
-        .attaching(config.attachedMacros.client)
 
         return StructuredSwiftRepresentation(files: [
             .init(

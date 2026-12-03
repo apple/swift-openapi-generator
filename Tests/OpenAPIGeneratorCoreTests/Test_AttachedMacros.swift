@@ -62,20 +62,20 @@ final class Test_AttachedMacros: Test_Core {
             attachedMacros,
             AttachedMacros(
                 components: .init(
-                    schemas: [.init(filter: "^Schema$", macros: [.init(name: "Schema")])],
-                    parameters: [.init(filter: "^Parameter$", macros: [.init(name: "Parameter")])],
-                    requestBodies: [.init(filter: "^RequestBody$", macros: [.init(name: "RequestBody")])],
-                    responses: [.init(filter: "^Response$", macros: [.init(name: "Response")])],
-                    headers: [.init(filter: "^Header$", macros: [.init(name: "Header")])]
+                    schemas: [.init(filter: .regex("^Schema$"), macros: [.init(name: "Schema")])],
+                    parameters: [.init(filter: .regex("^Parameter$"), macros: [.init(name: "Parameter")])],
+                    requestBodies: [.init(filter: .regex("^RequestBody$"), macros: [.init(name: "RequestBody")])],
+                    responses: [.init(filter: .regex("^Response$"), macros: [.init(name: "Response")])],
+                    headers: [.init(filter: .regex("^Header$"), macros: [.init(name: "Header")])]
                 ),
                 operations: [
                     .init(
-                        filter: "^createPet$",
+                        filter: .regex("^createPet$"),
                         operation: [.init(name: "Operation")],
                         input: [.init(name: "Input")],
                         output: [.init(name: "Output")],
                         clientMethod: [.init(name: "ClientMethod")]
-                    ), .init(filter: "^listPets$"),
+                    ), .init(filter: .regex("^listPets$")),
                 ],
                 apiProtocol: [.init(name: "APIProtocol")],
                 client: [.init(name: "Client")],
@@ -139,23 +139,73 @@ final class Test_AttachedMacros: Test_Core {
         )
     }
 
+    func testDecodingIgnoresUnknownKeys() throws {
+        let attachedMacros = try YAMLDecoder()
+            .decode(
+                AttachedMacros.self,
+                from: """
+                    future: [{name: A}]
+                    components:
+                      examples: []
+                      schemas:
+                        - filter: ^Pet$
+                          macros: [{name: Schema, future: true}]
+                          future: true
+                    operations:
+                      - filter: ^createPet$
+                        input: [{name: Input, arguments: [{label: x, value: '1', future: true}]}]
+                        future: [{name: A}]
+                    """
+            )
+        XCTAssertEqual(
+            attachedMacros,
+            AttachedMacros(
+                components: .init(schemas: [.init(filter: .regex("^Pet$"), macros: [.init(name: "Schema")])]),
+                operations: [
+                    .init(
+                        filter: .regex("^createPet$"),
+                        input: [.init(name: "Input", arguments: [.init(label: "x", value: "1")])]
+                    )
+                ]
+            )
+        )
+    }
+
+    func testDecodingRulesWithoutMacros() throws {
+        let attachedMacros = try YAMLDecoder()
+            .decode(
+                AttachedMacros.self,
+                from: """
+                    components:
+                      schemas:
+                        - filter: ^Pet$
+                    operations:
+                      - filter: ^createPet$
+                    """
+            )
+        XCTAssertEqual(
+            attachedMacros,
+            AttachedMacros(
+                components: .init(schemas: [.init(filter: .regex("^Pet$"))]),
+                operations: [.init(filter: .regex("^createPet$"))]
+            )
+        )
+        XCTAssertEqual(AttachedMacros.macros(in: attachedMacros.components.schemas, matching: "Pet"), [])
+    }
+
     func testDecodingErrors() throws {
         let invalidConfigs = [
-            // Unknown keys at every level.
-            "clients: [{name: A}]", "components: {examples: []}", "components: {schemas: [{filter: A, macro: [{name: A}]}]}",
-            "operations: [{filter: A, ouput: [{name: A}]}]", "apiProtocol: [{name: A, argument: []}]",
-            "apiProtocol: [{name: A, arguments: [{lable: x, value: 1}]}]",
             // Missing required keys.
-            "components: {schemas: [{filter: A}]}", "apiProtocol: [{arguments: []}]",
+            "apiProtocol: [{arguments: []}]",
             // Invalid regular expressions.
-            "components: {schemas: [{filter: '(', macros: [{name: A}]}]}", "operations: [{filter: '[', input: [{name: A}]}]",
+            "components: {schemas: [{filter: '(', macros: [{name: A}]}]}",
+            "operations: [{filter: '[', input: [{name: A}]}]",
             // Invalid macro names.
             "apiProtocol: [{name: '@Mockable'}]", "apiProtocol: [{name: [{name: A}]}]",
             // Macros that aren't objects.
             "apiProtocol: [A]",
-            // Arguments without a value, or with an unknown key.
+            // Arguments without a value.
             "apiProtocol: [{name: A, arguments: [{label: x}]}]",
-            "apiProtocol: [{name: A, arguments: [{value: '1', expression: '2'}]}]",
             // Wrong types.
             "apiProtocol: A", "operations: {filter: A}",
         ]
@@ -174,55 +224,59 @@ final class Test_AttachedMacros: Test_Core {
             }
         }
         XCTAssertEqual(
-            message("operations: [{filter: A, ouput: [{name: A}]}]"),
-            "Unknown key 'ouput'. Allowed keys: clientMethod, filter, input, operation, output."
-        )
-        XCTAssertEqual(
             message("apiProtocol: [{name: '@Mockable'}]"),
             "Invalid macro name '@Mockable'. Provide the name without the leading '@', for example 'Mockable'."
         )
         XCTAssertEqual(
-            message("components: {schemas: [{filter: '(', macros: [{name: A}]}]}")?.hasPrefix("Invalid regular expression '('"),
+            message("components: {schemas: [{filter: '(', macros: [{name: A}]}]}")?
+                .hasPrefix("Invalid regular expression '('"),
             true
         )
     }
 
     func testEncodingRoundTrip() throws {
         let attachedMacros = AttachedMacros(
-            components: .init(schemas: [.init(filter: ".*", macros: [.init(name: "A")])]),
-            operations: [.init(filter: "^createPet$", input: [.init(name: "B")])],
-            apiProtocol: [
-                .init(
-                    name: "C",
-                    arguments: [.init(label: "name", value: #""x""#), .init(value: ".live")]
-                )
-            ]
+            components: .init(schemas: [.init(filter: .regex(".*"), macros: [.init(name: "A")])]),
+            operations: [.init(filter: .regex("^createPet$"), input: [.init(name: "B")])],
+            apiProtocol: [.init(name: "C", arguments: [.init(label: "name", value: #""x""#), .init(value: ".live")])]
         )
         let encoded = try YAMLEncoder().encode(attachedMacros)
         XCTAssertEqual(try YAMLDecoder().decode(AttachedMacros.self, from: encoded), attachedMacros)
     }
 
+    func testEncodingRoundTripWithoutFilter() throws {
+        let attachedMacros = AttachedMacros(
+            components: .init(schemas: [.init(macros: [.init(name: "A")])]),
+            operations: [.init(input: [.init(name: "B")])]
+        )
+        let encoded = try YAMLEncoder().encode(attachedMacros)
+        XCTAssertFalse(encoded.contains("filter"), encoded)
+        XCTAssertEqual(try YAMLDecoder().decode(AttachedMacros.self, from: encoded), attachedMacros)
+    }
+
     func testMatching() {
-        XCTAssertTrue(AttachedMacros.matches(".*", "Pet"))
-        XCTAssertTrue(AttachedMacros.matches(".*", ""))
-        XCTAssertTrue(AttachedMacros.matches("Pet", "PetOwner"))
-        XCTAssertTrue(AttachedMacros.matches("Owner", "PetOwner"))
-        XCTAssertFalse(AttachedMacros.matches("^Pet$", "PetOwner"))
-        XCTAssertTrue(AttachedMacros.matches("^Pet$", "Pet"))
-        XCTAssertFalse(AttachedMacros.matches("^pet$", "Pet"))
-        XCTAssertTrue(AttachedMacros.matches("(?i)^pet$", "Pet"))
-        XCTAssertTrue(AttachedMacros.matches("^pet-store$", "pet-store"))
-        XCTAssertTrue(AttachedMacros.matches(#"^get/pets/\{petId\}$"#, "get/pets/{petId}"))
-        XCTAssertTrue(AttachedMacros.matches("^Pét$", "Pét"))
-        XCTAssertFalse(AttachedMacros.matches("(", "("))
-        XCTAssertTrue(AttachedMacros.matches(nil, "Pet"))
-        XCTAssertTrue(AttachedMacros.matches(nil, ""))
+        XCTAssertTrue(AttachedMacros.matches(.regex(".*"), "Pet"))
+        XCTAssertTrue(AttachedMacros.matches(.regex(".*"), ""))
+        XCTAssertTrue(AttachedMacros.matches(.regex("Pet"), "PetOwner"))
+        XCTAssertTrue(AttachedMacros.matches(.regex("Owner"), "PetOwner"))
+        XCTAssertFalse(AttachedMacros.matches(.regex("^Pet$"), "PetOwner"))
+        XCTAssertTrue(AttachedMacros.matches(.regex("^Pet$"), "Pet"))
+        XCTAssertFalse(AttachedMacros.matches(.regex("^pet$"), "Pet"))
+        XCTAssertTrue(AttachedMacros.matches(.regex("(?i)^pet$"), "Pet"))
+        XCTAssertTrue(AttachedMacros.matches(.regex("^pet-store$"), "pet-store"))
+        XCTAssertTrue(AttachedMacros.matches(.regex(#"^get/pets/\{petId\}$"#), "get/pets/{petId}"))
+        XCTAssertTrue(AttachedMacros.matches(.regex("^Pét$"), "Pét"))
+        XCTAssertFalse(AttachedMacros.matches(.regex("("), "("))
+        XCTAssertTrue(AttachedMacros.matches(.all, "Pet"))
+        XCTAssertTrue(AttachedMacros.matches(.all, ""))
     }
 
     func testComponentRules() {
         let rules: [AttachedMacros.ComponentRule] = [
-            .init(filter: ".*", macros: [.init(name: "A")]), .init(filter: "^Pet$", macros: [.init(name: "B")]),
-            .init(filter: "Pet", macros: [.init(name: "A"), .init(name: "C")]), .init(macros: [.init(name: "D")]),
+            .init(filter: .regex(".*"), macros: [.init(name: "A")]),
+            .init(filter: .regex("^Pet$"), macros: [.init(name: "B")]),
+            .init(filter: .regex("Pet"), macros: [.init(name: "A"), .init(name: "C")]),
+            .init(macros: [.init(name: "D")]),
         ]
         XCTAssertEqual(AttachedMacros.macros(in: rules, matching: "Pet").map(\.name), ["A", "B", "A", "C", "D"])
         XCTAssertEqual(AttachedMacros.macros(in: rules, matching: "PetOwner").map(\.name), ["A", "A", "C", "D"])
@@ -233,7 +287,7 @@ final class Test_AttachedMacros: Test_Core {
     func testDuplicateMacrosAreKept() {
         let a = AttachedMacro(name: "A")
         let rules: [AttachedMacros.ComponentRule] = [
-            .init(filter: ".*", macros: [a, a]), .init(filter: ".*", macros: [a]),
+            .init(filter: .regex(".*"), macros: [a, a]), .init(filter: .regex(".*"), macros: [a]),
         ]
         XCTAssertEqual(AttachedMacros.macros(in: rules, matching: "Pet"), [a, a, a])
     }
@@ -241,21 +295,27 @@ final class Test_AttachedMacros: Test_Core {
     func testOperationRules() {
         let attachedMacros = AttachedMacros(operations: [
             .init(
-                filter: "^create",
+                filter: .regex("^create"),
                 operation: [.init(name: "Operation")],
                 input: [.init(name: "Input")],
                 output: [.init(name: "Output")],
                 clientMethod: [.init(name: "ClientMethod")]
-            ), .init(filter: "Pet$", input: [.init(name: "Input"), .init(name: "PetInput")]),
+            ), .init(filter: .regex("Pet$"), input: [.init(name: "Input"), .init(name: "PetInput")]),
             .init(output: [.init(name: "AllOutput")]),
         ])
         XCTAssertEqual(attachedMacros.macros(for: \.operation, operationID: "createPet").map(\.name), ["Operation"])
-        XCTAssertEqual(attachedMacros.macros(for: \.input, operationID: "createPet").map(\.name), ["Input", "Input", "PetInput"])
+        XCTAssertEqual(
+            attachedMacros.macros(for: \.input, operationID: "createPet").map(\.name),
+            ["Input", "Input", "PetInput"]
+        )
         XCTAssertEqual(
             attachedMacros.macros(for: \.output, operationID: "createPet").map(\.name),
             ["Output", "AllOutput"]
         )
-        XCTAssertEqual(attachedMacros.macros(for: \.clientMethod, operationID: "createPet").map(\.name), ["ClientMethod"])
+        XCTAssertEqual(
+            attachedMacros.macros(for: \.clientMethod, operationID: "createPet").map(\.name),
+            ["ClientMethod"]
+        )
         XCTAssertEqual(attachedMacros.macros(for: \.input, operationID: "getPet").map(\.name), ["Input", "PetInput"])
         XCTAssertEqual(attachedMacros.macros(for: \.output, operationID: "getPet").map(\.name), ["AllOutput"])
         XCTAssertEqual(attachedMacros.macros(for: \.input, operationID: "listPets").map(\.name), [])
@@ -268,12 +328,18 @@ final class Test_AttachedMacros: Test_Core {
                 AttachedMacro(
                     name: "Foo",
                     arguments: [
-                        .init(label: "name", value: #""Pet""#), .init(value: "1"),
-                        .init(label: "mode", value: ".live"), .init(value: "Foo.self"),
+                        .init(label: "name", value: #""Pet""#), .init(value: "1"), .init(label: "mode", value: ".live"),
+                        .init(value: "Foo.self"),
                     ]
                 )
             ),
-            .init(name: "Foo", arguments: [#"name: "Pet""#, "1", "mode: .live", "Foo.self"])
+            .init(
+                name: "Foo",
+                arguments: [
+                    .init(label: "name", value: #""Pet""#), .init(value: "1"), .init(label: "mode", value: ".live"),
+                    .init(value: "Foo.self"),
+                ]
+            )
         )
     }
 
@@ -282,23 +348,8 @@ final class Test_AttachedMacros: Test_Core {
         XCTAssertEqual(declaration.attaching([]), declaration)
         XCTAssertEqual(declaration.attaching([.init(name: "A")]), .attributed([.init(name: "A")], declaration))
         XCTAssertEqual(
-            Declaration.commentable(.doc("A pet."), declaration).attaching([.init(name: "A"), .init(name: "B")]),
-            .commentable(.doc("A pet."), .attributed([.init(name: "A"), .init(name: "B")], declaration))
-        )
-        XCTAssertEqual(
-            Declaration.commentable(.doc("A pet."), .deprecated(.init(), declaration)).attaching([.init(name: "A")]),
-            .commentable(.doc("A pet."), .attributed([.init(name: "A")], .deprecated(.init(), declaration)))
-        )
-    }
-
-    func testAttachingToLast() {
-        let inline = Declaration.enum(.init(name: "Inline"))
-        let declaration = Declaration.struct(.init(name: "Pet"))
-        XCTAssertEqual([Declaration]().attachingToLast([.init(name: "A")]), [])
-        XCTAssertEqual([inline, declaration].attachingToLast([]), [inline, declaration])
-        XCTAssertEqual(
-            [inline, declaration].attachingToLast([.init(name: "A")]),
-            [inline, .attributed([.init(name: "A")], declaration)]
+            declaration.attaching([.init(name: "A"), .init(name: "B")]),
+            .attributed([.init(name: "A"), .init(name: "B")], declaration)
         )
     }
 
@@ -308,6 +359,9 @@ final class Test_AttachedMacros: Test_Core {
         XCTAssertTrue(declaration.isBoxable)
         XCTAssertNil(declaration.accessModifier)
         declaration.accessModifier = .public
-        XCTAssertEqual(declaration, .attributed([.init(name: "A")], .struct(.init(accessModifier: .public, name: "Pet"))))
+        XCTAssertEqual(
+            declaration,
+            .attributed([.init(name: "A")], .struct(.init(accessModifier: .public, name: "Pet")))
+        )
     }
 }

@@ -126,10 +126,14 @@ extension TypesFileTranslator {
     }
 
     /// Returns the declaration for the provided root multipart content.
-    /// - Parameter multipart: The multipart content.
+    /// - Parameters:
+    ///   - multipart: The multipart content.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: The declaration of the multipart container enum type.
     /// - Throws: An error if the content is malformed or a reference cannot be followed.
-    func translateMultipartBody(_ multipart: MultipartContent) throws -> Declaration {
+    func translateMultipartBody(_ multipart: MultipartContent, attachedMacros: [AttachedMacro] = []) throws
+        -> Declaration
+    {
         let parts = multipart.parts
         let multipartBodyTypeName = multipart.typeName
 
@@ -180,20 +184,23 @@ extension TypesFileTranslator {
             members: partDecls
         )
         let comment: Comment? = multipartBodyTypeName.docCommentWithUserDescription(nil)
-        return .commentable(comment, .enum(enumDescription))
+        return .commentable(comment, .enum(enumDescription).attaching(attachedMacros))
     }
 
     /// Returns the declaration for the provided root multipart content.
     /// - Parameters:
     ///   - typeName: The type name of the body.
     ///   - schema: The root schema of the body.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Returns: The declaration of the multipart container enum type.
     /// - Throws: An error if the schema is malformed or a reference cannot be followed.
-    func translateMultipartBody(typeName: TypeName, schema: JSONSchema) throws -> [Declaration] {
+    func translateMultipartBody(typeName: TypeName, schema: JSONSchema, attachedMacros: [AttachedMacro] = []) throws
+        -> [Declaration]
+    {
         guard let multipart = try parseMultipartContent(typeName: typeName, schema: .b(schema), encoding: nil) else {
             return []
         }
-        let decl = try translateMultipartBody(multipart)
+        let decl = try translateMultipartBody(multipart, attachedMacros: attachedMacros)
         return [decl]
     }
 }

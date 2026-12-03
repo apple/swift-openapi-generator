@@ -28,8 +28,14 @@ extension TypesFileTranslator {
             return (key, value)
         }
         let decls: [Declaration] = try typedResponses.map { key, value in
-            try translateResponseInTypes(typeName: value.typeUsage.typeName, response: value)
-                .attaching(AttachedMacros.macros(in: config.attachedMacros.components.responses, matching: key.rawValue))
+            try translateResponseInTypes(
+                typeName: value.typeUsage.typeName,
+                response: value,
+                attachedMacros: AttachedMacros.macros(
+                    in: config.attachedMacros.components.responses,
+                    matching: key.rawValue
+                )
+            )
         }
 
         let componentsResponsesEnum = Declaration.commentable(

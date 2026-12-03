@@ -711,10 +711,26 @@ struct AttributeDescription: Equatable, Codable {
     /// The name of the attribute, without the leading `@`.
     var name: String
 
-    /// The arguments of the attribute, already rendered as Swift source.
+    /// The arguments of the attribute.
     ///
     /// The parentheses are omitted when empty.
-    var arguments: [String] = []
+    var arguments: [Argument] = []
+
+    /// A description of an attribute argument.
+    ///
+    /// For example: `name: "Foo"`.
+    struct Argument: Equatable, Codable {
+
+        /// The label of the argument, if any.
+        ///
+        /// For example, in `name: "Foo"`, the `label` is `name`.
+        var label: String?
+
+        /// The value of the argument, as Swift source emitted verbatim.
+        ///
+        /// For example, in `name: "Foo"`, the `value` is `"Foo"`.
+        var value: String
+    }
 }
 
 /// A description of an assignment expression.

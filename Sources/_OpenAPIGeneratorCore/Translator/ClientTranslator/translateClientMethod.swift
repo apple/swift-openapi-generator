@@ -176,7 +176,7 @@ extension ClientFileTranslator {
                 body: [.expression(sendExpr)]
             )
             .deprecate(if: description.operation.deprecated)
+            .attaching(config.attachedMacros.macros(for: \.clientMethod, operationID: description.operationID))
         )
-        .attaching(config.attachedMacros.macros(for: \.clientMethod, operationID: description.operationID))
     }
 }

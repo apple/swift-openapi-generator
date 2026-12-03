@@ -79,6 +79,9 @@ struct StructBlueprint {
 
     /// The properties of the structure.
     var properties: [PropertyBlueprint]
+
+    /// The macros to attach to the structure.
+    var attachedMacros: [AttachedMacro] = []
 }
 
 extension StructBlueprint {

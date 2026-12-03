@@ -63,6 +63,7 @@ extension FileTranslator {
     ///   document.
     ///   - isNullable: Whether the enum schema is nullable.
     ///   - allowedValues: The enumerated allowed values.
+    ///   - attachedMacros: The macros to attach to the declared type.
     /// - Throws: A `GenericError` if a disallowed value is encountered.
     /// - Returns: A declaration of the specified raw value-based enum schema.
     func translateRawEnum(
@@ -70,7 +71,8 @@ extension FileTranslator {
         typeName: TypeName,
         userDescription: String?,
         isNullable: Bool,
-        allowedValues: [AnyCodable]
+        allowedValues: [AnyCodable],
+        attachedMacros: [AttachedMacro] = []
     ) throws -> Declaration {
         var cases: [EnumCase] = []
         var seenIDs: Set<EnumCaseID> = []
@@ -133,7 +135,8 @@ extension FileTranslator {
             userDescription: userDescription,
             cases: cases.map { ($0.caseName, $0.literal) },
             unknownCaseName: nil,
-            unknownCaseDescription: nil
+            unknownCaseDescription: nil,
+            attachedMacros: attachedMacros
         )
     }
 }
