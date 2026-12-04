@@ -13,3 +13,7 @@ jobs:
   tests:
     name: Tests
     uses: swiftlang/github-workflows/.github/workflows/package_test.yml@0.0.19
+    with:
+      enable_embedded_wasm_sdk_build: false
+      # Context: https://github.com/swiftlang/github-workflows/issues/371
+      enable_macos_swiftly: false
