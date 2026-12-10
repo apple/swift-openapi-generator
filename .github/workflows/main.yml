@@ -10,100 +10,24 @@ on:
     - cron: "0 8,20 * * *"
 
 jobs:
-  unit-tests:
-    name: Unit tests
-    uses: apple/swift-nio/.github/workflows/unit_tests.yml@main
+  tests:
+    name: Tests
+    uses: swiftlang/github-workflows/.github/workflows/package_test.yml@0.0.19
     with:
-      linux_6_1_enabled: false
-      linux_6_2_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      linux_6_3_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      linux_6_4_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      linux_nightly_next_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      linux_nightly_main_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      windows_6_1_enabled: false
-      windows_6_2_enabled: true
-      windows_6_3_enabled: true
-      windows_6_4_enabled: true
-      windows_nightly_next_enabled: true
-      windows_nightly_main_enabled: true
-      windows_6_2_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      windows_6_3_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      windows_6_4_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      windows_nightly_next_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-      windows_nightly_main_arguments_override: "--explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable"
-
-  construct-integration-test-matrix:
-    name: Construct integration matrix
-    runs-on: ubuntu-latest
-    outputs:
-      integration-test-matrix: '${{ steps.generate-matrix.outputs.integration-test-matrix }}'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - id: generate-matrix
-        run: echo "integration-test-matrix=$(curl -s https://raw.githubusercontent.com/apple/swift-nio/main/scripts/generate_matrix.sh | bash)" >> "$GITHUB_OUTPUT"
-        env:
-          MATRIX_LINUX_SETUP_COMMAND: apt-get update -y && apt-get install -yq jq && git config --global --add safe.directory /swift-openapi-generator/.git && git config --global --add safe.directory /swift-openapi-generator
-          MATRIX_LINUX_COMMAND: SWIFT_OPENAPI_GENERATOR_REPO_URL=file://${workspace} ./scripts/run-integration-test.sh
-          MATRIX_LINUX_NIGHTLY_MAIN_ENABLED: false
-
-  integration-test:
-    name: Integration test
-    needs: construct-integration-test-matrix
-    uses: apple/swift-nio/.github/workflows/swift_test_matrix.yml@main
-    with:
-      name: "Integration test"
-      matrix_string: '${{ needs.construct-integration-test-matrix.outputs.integration-test-matrix }}'
-
-  construct-example-packages-matrix:
-    name: Construct example packages matrix
-    runs-on: ubuntu-latest
-    outputs:
-      example-packages-matrix: '${{ steps.generate-matrix.outputs.example-packages-matrix }}'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - id: generate-matrix
-        run: echo "example-packages-matrix=$(curl -s https://raw.githubusercontent.com/apple/swift-nio/main/scripts/generate_matrix.sh | bash)" >> "$GITHUB_OUTPUT"
-        env:
-          MATRIX_LINUX_SETUP_COMMAND: git config --global --add safe.directory /swift-openapi-generator
-          MATRIX_LINUX_COMMAND: ./scripts/test-examples.sh
-          MATRIX_LINUX_NIGHTLY_MAIN_ENABLED: false
-
-  example-packages:
-    name: Example packages
-    needs: construct-example-packages-matrix
-    uses: apple/swift-nio/.github/workflows/swift_test_matrix.yml@main
-    with:
-      name: "Example packages"
-      matrix_string: '${{ needs.construct-example-packages-matrix.outputs.example-packages-matrix }}'
-
-  macos-tests:
-    name: macOS tests
-    uses: apple/swift-nio/.github/workflows/macos_tests.yml@main
-    with:
-      runner_pool: nightly
-      build_scheme: swift-openapi-generator-Package
-      swift_6_1_enabled: false
-      swift_6_2_enabled: true
-      swift_6_3_enabled: true
-      swift_6_4_enabled: true
-      ios_xcode_build_enabled: false
-      watchos_xcode_build_enabled: false
-      tvos_xcode_build_enabled: false
-      visionos_xcode_build_enabled: false
-
-  release-builds:
-    name: Release builds
-    uses: apple/swift-nio/.github/workflows/release_builds.yml@main
-    with:
-      windows_6_1_enabled: false
-      windows_6_2_enabled: true
-      windows_6_3_enabled: true
-      windows_6_4_enabled: true
-      windows_nightly_next_enabled: true
-      windows_nightly_main_enabled: true
+      linux_command: |
+        Debug-Test: swift test --explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable
+        Release-Build: swift build -c release
+      windows_command: |
+        Debug-Test: swift test --explicit-target-dependency-import-check error -Xswiftc -require-explicit-sendable
+        Release-Build: swift build -c release
+      # Run Windows builds in the Swift Windows container images to get the latest toolchain builds.
+      windows_use_docker: true
+      macos_runner_pool: nightly
+      macos_swift_versions: '["current-2", "current-1", "current"]'
+      macos_xcode_versions: '["latest-beta"]'
+      xcode_scheme: swift-openapi-generator-Package
+      xcode_targets: '["macOS", "Catalyst", "iOS", "watchOS", "tvOS", "visionOS"]'
+      enable_wasm_sdk_build: false
+      enable_embedded_wasm_sdk_build: false
+      # Disabled until https://github.com/swiftlang/github-workflows/issues/371 is fixed.
+      enable_macos_swiftly: false
