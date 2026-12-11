@@ -111,7 +111,7 @@ extension Declaration {
         case .struct(let desc):
             return desc.members
                 .compactMap { (member) -> [String]? in
-                    switch member.strippingTopComment {
+                    switch member.strippingTopComment.strippingTopDeprecation {
                     case .variable,  // A reference to a reusable type.
                         .struct, .enum:  // An inline type.
                         return member.schemaComponentNamesOfUnbreakableReferences

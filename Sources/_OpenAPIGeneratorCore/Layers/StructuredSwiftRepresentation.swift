@@ -1688,6 +1688,13 @@ extension Declaration {
         guard case let .commentable(_, underlyingDecl) = self else { return self }
         return underlyingDecl
     }
+
+    /// Returns the declaration one level deeper, nested inside the deprecated
+    /// declaration, if present.
+    var strippingTopDeprecation: Self {
+        guard case let .deprecated(_, underlyingDecl) = self else { return self }
+        return underlyingDecl
+    }
 }
 
 extension Declaration {
