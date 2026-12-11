@@ -104,11 +104,14 @@ extension TypesFileTranslator {
         // Define explicit setters/getters for properties and call into storage.
         desc.members = desc.members.map { member in
             guard case .commentable(let comment, let commented) = member,
-                case .variable(var variableDescription) = commented
+                case .variable(var variableDescription) = commented.strippingTopDeprecation
             else { return member }
             let name = TextBasedRenderer.renderedExpressionAsString(variableDescription.left)
             variableDescription.getter = [.expression(.selfDot("storage").dot("value").dot(name))]
             variableDescription.modify = [.expression(.yield(.inOut(.selfDot("storage").dot("value").dot(name))))]
+            if case .deprecated(let deprecationDescription, _) = commented {
+                return .commentable(comment, .deprecated(deprecationDescription, .variable(variableDescription)))
+            }
             return .commentable(comment, .variable(variableDescription))
         }
 
@@ -119,7 +122,8 @@ extension TypesFileTranslator {
                 funcDesc.signature.parameters.first?.name != "decoder"
             else { return member }
             let propertyNames: [String] = desc.members.compactMap { member in
-                guard case .variable(let variableDescription) = member.strippingTopComment else { return nil }
+                guard case .variable(let variableDescription) = member.strippingTopComment.strippingTopDeprecation
+                else { return nil }
                 return TextBasedRenderer.renderedExpressionAsString(variableDescription.left)
             }
             funcDesc.body = [
