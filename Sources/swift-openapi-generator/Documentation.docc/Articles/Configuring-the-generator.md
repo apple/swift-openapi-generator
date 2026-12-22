@@ -44,7 +44,7 @@ The configuration file has the following keys:
 - `namingStrategy` (optional): a string. The strategy of converting OpenAPI identifiers into Swift identifiers.
     - `defensive` (default): Produces non-conflicting Swift identifiers for any OpenAPI identifiers. Check out [SOAR-0001](https://swiftpackageindex.com/apple/swift-openapi-generator/documentation/swift-openapi-generator/soar-0001) for details.
     - `idiomatic`: Produces more idiomatic Swift identifiers for OpenAPI identifiers. Might produce name conflicts (in that case, switch back to `defensive`). Check out [SOAR-0013](https://swiftpackageindex.com/apple/swift-openapi-generator/documentation/swift-openapi-generator/soar-0013) for details.
-- `nameOverrides` (optional): a string to string dictionary. Allows customizing how individual OpenAPI identifiers get converted to Swift identifiers.
+- `nameOverrides` (optional): a string to string dictionary. Allows customizing how individual OpenAPI identifiers get converted to Swift identifiers. The key is the identifier exactly as written in the OpenAPI document, such as `filter[name]`. The value is the Swift name to use instead, such as `filterName`. Check out [SOAR-0013](https://swiftpackageindex.com/apple/swift-openapi-generator/documentation/swift-openapi-generator/soar-0013) for details.
 - `typeOverrides` (optional): Allows replacing a generated type with a custom type.
     - `schemas` (optional): a string to string dictionary. The key is the name of the schema, the last component of `#/components/schemas/Foo` (here, `Foo`). The value is the custom type name, such as `CustomFoo`. Check out details in [SOAR-0014](https://swiftpackageindex.com/apple/swift-openapi-generator/documentation/swift-openapi-generator/soar-0014).
 - `featureFlags` (optional): array of strings. Each string must be a valid feature flag to enable. For a list of currently supported feature flags, check out [FeatureFlags.swift](https://github.com/apple/swift-openapi-generator/blob/main/Sources/_OpenAPIGeneratorCore/FeatureFlags.swift).
@@ -168,6 +168,22 @@ filter:
   tags:
     - myTag
 ```
+
+### Name overrides
+
+Name overrides can be used to choose the Swift name for a specific OpenAPI identifier. For example, a query parameter called `filter[name]` is generated as `filter_lbrack_name_rbrack_` by default.
+
+Each key is the identifier exactly as written in the OpenAPI document, and each value is the Swift name to use instead:
+
+```yaml
+nameOverrides:
+  'filter[name]': filterName
+  '+1': thumbsUp
+```
+
+An override applies everywhere the identifier appears in the document, including parameters, schema properties, and enum values. Only the Swift name changes: the generated code still uses the original name when encoding and decoding.
+
+> Important: Use the name from the OpenAPI document, not the name produced by the generator. A key that doesn't match any identifier in the document is ignored without a warning. The value is used as-is, so it must be a valid Swift identifier.
 
 ### Type overrides
 
